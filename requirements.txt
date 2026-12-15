@@ -1,0 +1,9 @@
+# Runtime dependencies for Simran AI.
+# pyproject.toml is the primary project configuration; keep this file compatible.
+PySide6>=6.7,<7
+fastapi>=0.115,<1
+uvicorn>=0.30,<1
+pydantic-settings>=2.4,<3
+SQLAlchemy>=2.0,<3
+openai>=1.40,<2
+httpx>=0.27,<1

@@ -1,220 +1,233 @@
-# Simran AI – Your Personal Voice Assistant
+# Simran AI – Personal Desktop Voice Assistant
 
-**Your laptop. Your voice. Your personal AI assistant.**
+Simran AI is a local-first Linux desktop assistant project. The repository currently includes a PySide6 desktop UI and a FastAPI backend with local AI chat integration (Ollama by default) and an optional OpenAI cloud integration.
 
-Simran AI is an AI-powered personal desktop voice assistant designed for Debian Linux. It understands natural voice commands in **English and Telugu**, interacts with your laptop, launches applications, manages files, plays music, assists with food discovery and ordering, and helps manage everyday tasks.
+> **Status note:** Phase 3 backend/AI integration is implemented in code. Local Ollama integration is the default path (`llama3.2:3b`). OpenAI integration is preserved as an optional provider (requires a real configured API key for live verification). Automated tests use mocked providers and do not require a real OpenAI key.
 
-The goal of Simran is to create a smart, personalized AI agent that makes everyday computer interactions easier through natural voice conversations.
+## What is implemented (verified)
 
-## ✨ Key Features
+### Phase 1 – Foundation
+- Typed configuration with environment/.env loading (`app/config.py`)
+- Logging (`app/core/logging.py`)
+- SQLite + SQLAlchemy database foundation (`app/db/`)
+- Models: `AppSetting`, `ChatMessage`
+- Automated tests for config/logging/database
 
-### 🎙️ Voice Interaction
-- Natural voice-based conversations.
-- English and Telugu language support.
-- Wake-word activation using "Hey Simran".
-- Speech-to-text and text-to-speech.
-- Voice responses and conversational interaction.
+### Phase 2 – Desktop Application
+- PySide6 desktop app (`python -m app.main` / `python -m desktop.main`)
+- Frameless main window with minimize/maximize/close controls
+- Dashboard, sidebar navigation, and pages:
+  - Home / Dashboard
+  - Chat
+  - Voice Assistant (UI placeholder only)
+  - Tasks & Reminders (placeholder)
+  - Notes (placeholder / local scratch pad not persisted)
+  - Settings
+  - About Simran
+- Chat UI with message bubbles, timestamps, enter-to-send, clear conversation, voice button (UI only)
+- Settings persistence (theme/language/start page/timestamps) in local SQLite
+- Desktop tests (offscreen)
 
-### 💻 Desktop Automation
-- Open desktop applications using voice commands.
-- Launch folders, files, and development projects.
-- Open websites and browser pages.
-- Control supported desktop functions.
-- Execute approved automation tasks.
+### Phase 3 – Backend & AI Integration (code implemented; local Ollama default)
+- FastAPI app with lifespan DB initialization (`app/api/main.py`)
+- Local CORS configuration for localhost desktop use
+- Structured API error responses (validation/AI/unhandled)
+- Health endpoint
+- Versioned chat/settings API endpoints
+- AI service (`app/services/ai_service.py`) with provider selection
+  - **Ollama (default, local):** uses Ollama's local `/api/chat` endpoint (`OLLAMA_BASE_URL`, `OLLAMA_MODEL`)
+  - **OpenAI (optional, cloud):** preserved integration using official `openai` Python SDK (`AsyncOpenAI`, `OPENAI_API_KEY`)
+  - Configurable timeout/context limit
+  - Handles missing config, auth errors, rate limits, timeouts, connection errors, model-not-found, and empty responses
+  - No fake AI responses on failure
+- Chat orchestration (`app/services/chat_service.py`)
+  - Stores user messages locally
+  - Builds bounded conversation context (`MAX_CONVERSATION_MESSAGES`)
+  - Calls AI service and stores assistant response on success
+  - Does not store fake assistant messages on AI failure
+- Desktop chat panel updated to support backend integration
+  - Uses HTTP backend client (`desktop/api_client.py`) by default
+  - Shows loading/sending state
+  - Displays real assistant responses when backend returns them
+  - Shows honest connection/configuration errors when unavailable
+  - Preserves local ChatService compatibility for tests/local mode
+- API/AI/desktop-backend tests with mocked provider responses
 
-### 🎵 Smart Music Assistant
-- Search songs by name or artist.
-- Play music based on mood or preference.
-- Play, pause, resume, and skip tracks.
-- Control media playback through voice commands.
+## Not implemented / not verified yet
+- Real OpenAI end-to-end verification with a configured API key (OpenAI provider path is preserved but not live-verified in this environment)
+- Speech-to-text / text-to-speech / wake word
+- Desktop automation tools
+- Tasks/reminders engine
+- Persistent notes
+- Permission/confirmation system for sensitive actions
+- Streaming AI responses
 
-### 🍔 Food Assistant
-- Discover food and restaurants.
-- Search available menu items.
-- Compare food options and prices.
-- Prepare shopping carts.
-- Support order placement with user confirmation.
-
-### 📅 Personal Productivity
-- Create reminders and daily tasks.
-- Manage personal notes.
-- Maintain conversation history.
-- Remember user-approved preferences.
-- Assist with everyday activities.
-
-### 🧠 AI Intelligence
-- Understand natural-language instructions.
-- Identify user intent.
-- Select appropriate tools to complete tasks.
-- Maintain conversational context.
-- Provide natural voice responses.
-
-## 🏗️ Architecture
-
-Simran follows a modular architecture:
-
-```text
-                 USER
-                   |
-             Voice Command
-                   |
-             Voice Processing
-                   |
-               AI AGENT
-                   |
-             Intent Detection
-                   |
-               TOOL ROUTER
-                   |
-       +-----------+-----------+
-       |           |           |
-    Desktop      Music        Food
-    Control     Assistant   Assistant
-       |           |           |
-       +-----------+-----------+
-                   |
-          Permission & Safety
-                   |
-            Task Execution
-                   |
-          Voice Response
-                   |
-                  USER
-```
-
-## 🛠️ Technology Stack
-
-| Component | Technology |
-|---|---|
-| Programming Language | Python |
-| AI Intelligence | OpenAI API |
-| Agent Framework | OpenAI Agents SDK |
-| Voice Processing | OpenAI Realtime API / Audio APIs |
-| Backend | FastAPI |
-| Desktop Interface | PySide6 |
-| Wake Word | openWakeWord |
-| Database | SQLite |
-| Browser Automation | Playwright |
-| Testing | Pytest |
-| Operating System | Debian Linux |
-
-## 📂 Project Structure
+## Project structure
 
 ```text
-simran-ai/
-├── app/
-│   ├── agent/
-│   ├── voice/
-│   ├── tools/
-│   ├── safety/
-│   ├── memory/
-│   ├── api/
-│   ├── config.py
-│   └── main.py
-├── desktop/
-│   ├── pages/
-│   ├── components/
-│   └── window.py
-├── tests/
-├── data/
-├── docs/
-├── .env.example
-├── .gitignore
-├── requirements.txt
-└── README.md
+app/
+  api/
+    main.py            # FastAPI app + lifespan + error handlers
+    deps.py            # API dependencies
+    schemas.py         # Pydantic request/response schemas
+    routes/
+      health.py
+      chat.py
+      settings.py
+  core/                # logging
+  db/                  # SQLAlchemy base/session/init/models
+  services/
+    ai_service.py      # OpenAI integration
+    chat_service.py    # chat persistence + AI orchestration
+    settings_service.py
+  config.py
+  main.py              # desktop launcher
+desktop/
+  api_client.py        # HTTP client for local FastAPI backend
+  components/          # title bar, sidebar, chat panel/bubbles
+  pages/               # UI pages
+  styles/              # theme/QSS
+  window.py
+  app.py
+tests/
 ```
 
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Debian Linux
-- Python 3.11 or later
-- Git
-- OpenAI API key
-- Working microphone and speakers
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/simran-ai.git
-cd simran-ai
-```
-
-### 2. Create a virtual environment
+## Setup
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-### 3. Install dependencies
-
-```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 4. Configure environment variables
-
-Create a `.env` file:
-
-```env
-OPENAI_API_KEY=your_openai_api_key
-```
-
-Keep your API key private. Never commit `.env` to GitHub.
-
-### 5. Run Simran
+For development/tests:
 
 ```bash
+pip install -r requirements-dev.txt
+```
+
+## Environment configuration
+
+Copy `.env.example` to `.env` and set values as needed:
+
+```bash
+cp .env.example .env
+```
+
+Important variables:
+
+```env
+# AI provider: "ollama" (local default) or "openai"
+AI_PROVIDER=ollama
+
+# Ollama (local)
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=llama3.2:3b
+
+# OpenAI (optional cloud provider)
+OPENAI_API_KEY=            # set in .env only (never commit)
+OPENAI_MODEL=gpt-4o-mini
+
+# Shared AI settings
+AI_REQUEST_TIMEOUT=30
+MAX_CONVERSATION_MESSAGES=20
+
+# API / storage
+API_HOST=127.0.0.1
+API_PORT=8000
+API_ENABLED=false
+DATABASE_URL=sqlite:///data/simran.db
+```
+
+Security notes:
+- Never commit `.env` or real API keys.
+- The UI/API settings responses do not expose the OpenAI API key.
+
+## Run the FastAPI backend (Phase 3)
+
+Make sure Ollama is running and the configured model is available (default: `llama3.2:3b`):
+
+```bash
+ollama list
+curl http://127.0.0.1:11434/api/tags
+```
+
+Start the API:
+
+```bash
+source .venv/bin/activate
+uvicorn app.api.main:app --host 127.0.0.1 --port 8000
+```
+
+Health check:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+## Run the desktop app
+
+```bash
+source .venv/bin/activate
 python -m app.main
 ```
 
-*Note: Setup and execution instructions will be updated as the implementation progresses.*
+Alternative:
 
-## 🗺️ Development Roadmap
+```bash
+python -m desktop.main
+```
 
-- [ ] Project foundation and desktop interface
-- [ ] Voice input and output
-- [ ] English and Telugu voice support
-- [ ] Wake-word detection
-- [ ] OpenAI agent integration
-- [ ] Conversational memory
-- [ ] Desktop application control
-- [ ] File and folder management
-- [ ] Music assistant
-- [ ] Food discovery and ordering workflow
-- [ ] Reminders and productivity tools
-- [ ] Permission and confirmation system
-- [ ] Testing and error handling
-- [ ] Final dashboard and documentation
+Desktop/backend behavior:
+- The desktop chat UI attempts to use the local FastAPI backend.
+- If the backend is not running, the UI shows an honest connection error.
+- With the default Ollama provider, the backend returns a real local-model reply when Ollama is reachable.
+- If the OpenAI provider is selected but `OPENAI_API_KEY` is missing, the API returns a configuration error and the UI shows it.
 
-## 🔐 Security and Privacy
+## API endpoints (implemented)
 
-Simran is designed with a local-first execution approach.
+- `GET /health`
+- `GET /api/v1/chat/history`
+- `POST /api/v1/chat`
+- `DELETE /api/v1/chat/history`
+- `GET /api/v1/settings`
+- `PUT /api/v1/settings`
 
-- Desktop operations are executed locally.
-- API credentials are stored in environment variables.
-- Sensitive actions require user confirmation.
-- File deletion and arbitrary terminal commands are restricted by default.
-- Food orders and payments require explicit approval.
-- User preferences and stored information should remain under user control.
+## Tests
 
-Voice data sent to cloud AI services may be processed externally according to the selected provider's policies.
+```bash
+source .venv/bin/activate
+QT_QPA_PLATFORM=offscreen pytest -q
+```
 
-## 🎯 Project Vision
+Notes:
+- AI provider calls are mocked in tests.
+- No real OpenAI API key is required for the automated test suite.
+- Local Ollama integration can be verified separately when Ollama is running.
 
-The vision of Simran AI is to build more than a voice chatbot.
+## Security and reliability measures
 
-It aims to become a personal AI agent that understands the user's intentions, interacts with the desktop environment, performs useful tasks, and makes everyday digital activities easier through natural communication.
+- Environment-only secret loading for provider credentials (OpenAI API key)
+- No API key exposure in UI/settings API responses
+- Input validation for chat messages (Pydantic + service checks)
+- Bounded conversation context (`MAX_CONVERSATION_MESSAGES`)
+- Structured error handling for AI/auth/rate-limit/timeout/connection/model-not-found failures
+- No fake assistant responses when AI fails
+- Desktop network operations run in background worker threads
+- Localhost-only CORS origins for local desktop use
+- No arbitrary command execution from AI output
 
-**Talk to Simran. Let your voice control your digital world.**
+## Roadmap
 
-## 📜 License
+- [x] Phase 1: Foundation
+- [x] Phase 2: Desktop UI foundation
+- [ ] Phase 3: Backend & AI agent integration (code implemented; real OpenAI E2E verification pending)
+- [ ] Phase 4: Voice input/output + wake word
+- [ ] Phase 5: Desktop automation/tools with confirmations
+- [ ] Phase 6: Tasks/notes/productivity integrations
+- [ ] Phase 7: Packaging and hardening
 
-This project is intended to be open source. A license will be added when the repository's licensing terms are finalized.
+## License
 
-## 👩‍💻 Author
-
-Developed as a personal AI agent project exploring voice technology, AI agents, desktop automation, and intelligent task execution.
+TBD.
